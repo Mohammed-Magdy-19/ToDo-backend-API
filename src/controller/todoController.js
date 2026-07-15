@@ -1,87 +1,88 @@
-import todos from "../Model/todoModel.js"
-import { MongoClient, ObjectId } from "mongodb";
-import dotenv from "dotenv";
-dotenv.config();
-const MONGO_DB_URL = process.env.MONGO_DB_URL;
-const client = new MongoClient(MONGO_DB_URL);
-await client.connect();
-const db = client.db("ToDo");
-const Users = db.collection("items");
+import Items from "../Model/todoModel.js";
+import { ObjectId } from "mongodb"
 
 const getAllTodos = async (req, res) => {
-    const users = await Users.find({}).toArray();
-    res.status(200).json(users);
-}
-
-
-const getTodosById = (req, res) => {
-    const { id } = req.params;
-    res.status(200).json(todos.find((todo) => todo.id === Number(id)));
-}
-
-
-const addTodos = (req, res) => {
-    const { id, data, done, priority, createdAt } = req.body;
-
-    if (!data || !done || !priority) {
-        return res.status(400).json({ error: "All cells are required" })
+    try {
+        const items = await Items.find({}).toArray();
+        if (items) {
+            return res.status(200).json(items);
+        }
+        return res.status(404).json({ message: "There is no content" })
     }
-
-    const newId = todos.length > 0 ? todos[todos.length - 1].id + 1 : 1;
-
-    const now = new Date();
-    // Formats the live current time matching your exact style
-    const formattedNow = now.toString().slice(4, 33);
-
-    const newTodo = {
-        id: newId,
-        data,
-        done: Boolean(done),
-        priority,
-        createdAt: formattedNow,
+    catch (error) {
+        return res.status(500).json({ error: "Server error", message: error.message });
     }
-
-    todos.push(newTodo);
-
-    return res.status(201).json({
-        message: "Todo is added successfully",
-        todo: newTodo
-    })
 }
 
 
-const deleteTodo = (req, res) => {
-    if (todos.length != 0) {
+const getTodosById = async (req, res) => {
+    try {
         const { id } = req.params;
-        res.status(200).json(todos.filter((todo) => todo.id !== Number(id)));
-    }
-    else {
-        res.status(400).json({ error: "Can not delete from empty ToDo items" })
+        const item = await Items.findOne({ _id: new ObjectId(id) });
+        if (item) {
+            return res.status(200).json(item);
+        }
+        res.status(404).json({ error: "Item doesn't found" })
+    } catch (error) {
+        return res.status(500).json({ error: "Server error", message: error.message });
     }
 }
 
 
-const updateTodo = (req, res) => {
-    const { id } = req.params;
-    const { data, done, priority, createdAt } = req.body;
+const addTodos = async (req, res) => {
+    try {
+        const { data, done, priority, createdAt } = req.body;
 
-    // Check if body is completely empty
-    if (data === undefined && done === undefined && priority === undefined && createdAt === undefined) {
-        return res.status(204).json({ message: "There is no content to update the database" });
+        if (!data || !done || !priority) {
+            return res.status(400).json({ error: "All cells are required" })
+        }
+
+        const now = new Date();
+        const formattedNow = now.toString().slice(4, 33); // Formats the live current time matching your exact style
+
+        const newItem = await Items.insertOne({ data, done, priority, createdAt: formattedNow });
+
+        return res.status(201).json({ message: "Todo is added successfully", newItem })
+    } catch (error) {
+        return res.status(500).json({ error: "Server error", message: error.message });
     }
+}
 
-    const todoToUpdate = todos.find((todo) => todo.id === Number(id));
 
-    if (!todoToUpdate) {
-        return res.status(404).json({ message: "Todo item not found" });
+const deleteTodo = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const deletedItem = await Items.deleteOne({ _id: new ObjectId(id) });
+        if (deletedItem.deletedCount === 0) {
+            res.status(400).json({ error: "Can not delete from empty ToDo items" });
+        }
+        else {
+            res.status(200).json({ message: "Item is deleted successfully", deletedItem });
+        }
+    } catch (error) {
+        return res.status(500).json({ error: "Server error", message: error.message });
     }
+}
 
-    if (data !== undefined) todoToUpdate.data = data;
-    if (done !== undefined) todoToUpdate.done = done;
-    if (priority !== undefined) todoToUpdate.priority = priority;
-    if (createdAt !== undefined) todoToUpdate.createdAt = createdAt;
 
-    res.status(200).json({ message: "Todo updated successfully", updatedTodo: todoToUpdate });
+const updateTodo = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        if (!req.body || Object.keys(req.body).length === 0) {
+            return res.status(400).json({ message: "No update data provided" });
+        }
+
+        const updatedItem = await Items.updateOne({ _id: new ObjectId(id) }, { $set: { ...req.body } });
+        if (updatedItem) {
+            return res.status(200).json({ message: "Todo updated successfully", updatedItem });
+        }
+        else {
+            return res.status(404).json({ error: "Todo not found" });
+        }
+    } catch (error) {
+        return res.status(500).json({ error: "Server error", message: error.message });
+    }
 };
 
 export { addTodos, deleteTodo, getAllTodos, getTodosById, updateTodo }
