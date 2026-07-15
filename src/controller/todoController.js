@@ -1,7 +1,16 @@
 import todos from "../Model/todoModel.js"
+import { MongoClient, ObjectId } from "mongodb";
+import dotenv from "dotenv";
+dotenv.config();
+const MONGO_DB_URL = process.env.MONGO_DB_URL;
+const client = new MongoClient(MONGO_DB_URL);
+await client.connect();
+const db = client.db("ToDo");
+const Users = db.collection("items");
 
-const getAllTodos = (req, res) => {
-    res.status(200).json(todos);
+const getAllTodos = async (req, res) => {
+    const users = await Users.find({}).toArray();
+    res.status(200).json(users);
 }
 
 
@@ -61,24 +70,18 @@ const updateTodo = (req, res) => {
         return res.status(204).json({ message: "There is no content to update the database" });
     }
 
-    // 1. Find the direct object reference in the array
     const todoToUpdate = todos.find((todo) => todo.id === Number(id));
 
-    // 2. Handle item not found early
     if (!todoToUpdate) {
         return res.status(404).json({ message: "Todo item not found" });
     }
 
-    // 3. Mutate only the properties that were provided in req.body
     if (data !== undefined) todoToUpdate.data = data;
     if (done !== undefined) todoToUpdate.done = done;
     if (priority !== undefined) todoToUpdate.priority = priority;
     if (createdAt !== undefined) todoToUpdate.createdAt = createdAt;
 
-    // 4. Send successful response
     res.status(200).json({ message: "Todo updated successfully", updatedTodo: todoToUpdate });
 };
-
-
 
 export { addTodos, deleteTodo, getAllTodos, getTodosById, updateTodo }
